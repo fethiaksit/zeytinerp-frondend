@@ -3,12 +3,15 @@ import DataTable from "../components/DataTable.jsx";
 import Modal from "../components/Modal.jsx";
 import StatCard from "../components/StatCard.jsx";
 import { breadDeliveriesApi, getErrorMessage } from "../services/api.js";
-import { dateTimeTR, todayISO, money } from "../utils/format.js";
+import { dateTimeTR, money } from "../utils/format.js";
+
+const marketToday = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+const rowsForDay = (list, day) => (Array.isArray(list) ? list : []).filter((row) => String(row.delivery_date || "").slice(0, 10) === day);
 
 const initialForm = { productID: "", quantity: "", unitPrice: "", note: "" };
 
 export default function BreadDeliveries({ notify }) {
-  const [day, setDay] = useState(todayISO);
+  const [day, setDay] = useState(marketToday);
   const [products, setProducts] = useState([]);
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -35,8 +38,9 @@ export default function BreadDeliveries({ notify }) {
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setRows([]);
     breadDeliveriesApi.list(day)
-      .then((list) => { if (active) setRows(Array.isArray(list) ? list : []); })
+      .then((list) => { if (active) setRows(rowsForDay(list, day)); })
       .catch((error) => { if (active) notify(getErrorMessage(error)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -128,7 +132,7 @@ export default function BreadDeliveries({ notify }) {
       }
       clearEdit();
       const list = await breadDeliveriesApi.list(day);
-      setRows(Array.isArray(list) ? list : []);
+      setRows(rowsForDay(list, day));
     } catch (error) {
       notify(getErrorMessage(error));
     } finally {
@@ -136,8 +140,9 @@ export default function BreadDeliveries({ notify }) {
     }
   };
 
-  const totalQuantity = rows.reduce((sum, row) => sum + Number(row.quantity || 0), 0);
-  const totalCost = rows.reduce((sum, row) => sum + Number(row.total_amount ?? 0), 0);
+  const visibleRows = rowsForDay(rows, day);
+  const totalQuantity = visibleRows.reduce((sum, row) => sum + Number(row.quantity || 0), 0);
+  const totalCost = visibleRows.reduce((sum, row) => sum + Number(row.total_amount ?? 0), 0);
   const previewTotal = Math.round(Number(form.unitPrice || 0) * 100) * Number(form.quantity || 0) / 100;
   const columns = [
     { key: "product_name", header: "Ekmek Türü" },
@@ -161,7 +166,7 @@ export default function BreadDeliveries({ notify }) {
     <div className="page-stack">
       <div className="stat-grid">
         <StatCard title="Seçili Gün Gelen Ekmek" value={`${totalQuantity} adet`} tone="success" />
-        <StatCard title="Teslimat Kaydı" value={rows.length} />
+        <StatCard title="Teslimat Kaydı" value={visibleRows.length} />
         <StatCard title="Günlük Toplam Alış Tutarı" value={money(totalCost)} />
       </div>
 
@@ -268,13 +273,17 @@ export default function BreadDeliveries({ notify }) {
       <section className="panel">
         <div className="panel-header">
           <div>
-            <h2>Günlük Ekmek Teslimatları</h2>
-            <p>Tarih seçerek o günkü girişleri inceleyebilir ve yanlış girilen adedi düzeltebilirsiniz.</p>
+            <h2>{day === marketToday() ? "Bugünkü Ekmek Teslimatları" : "Günlük Ekmek Teslimatları"}</h2>
+            <p>Yalnızca seçilen güne ait kayıtlar gösterilir.</p>
           </div>
+        </div>
+        <div className="filter-row">
+          <label>Liste Tarihi<input type="date" value={day} onChange={(event) => changeDay(event.target.value)} disabled={saving || priceSaving} /></label>
+          <button className="ghost-button" type="button" onClick={() => changeDay(marketToday())} disabled={saving || priceSaving}>Bugün</button>
         </div>
         <DataTable
           columns={columns}
-          rows={rows}
+          rows={visibleRows}
           loading={loading}
           emptyText="Seçilen tarihte henüz ekmek teslimatı yok."
         />
