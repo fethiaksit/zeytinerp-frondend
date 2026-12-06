@@ -40,7 +40,7 @@ export default function BreadDeliveries({ notify }) {
 
   const clearEdit = () => {
     setEditing(null);
-    setForm({ productID: String(products[0]?.id || ""), quantity: "", note: "" });
+    setForm((current) => ({ productID: current.productID || String(products[0]?.id || ""), quantity: "", note: "" }));
   };
 
   const changeDay = (value) => {
