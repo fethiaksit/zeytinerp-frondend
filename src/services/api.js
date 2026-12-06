@@ -375,6 +375,7 @@ export const reportsApi = {
 
 export const breadDeliveriesApi = {
   products: () => api.get("/bread-deliveries/products").then(dataOf),
+  updatePrice: (id, payload) => api.put(`/bread-deliveries/products/${id}/price`, payload).then(dataOf),
   list: (date) => api.get("/bread-deliveries", { params: { date } }).then(dataOf),
   create: (payload) => api.post("/bread-deliveries", payload).then(dataOf),
   update: (id, payload) => api.put(`/bread-deliveries/${id}`, payload).then(dataOf),

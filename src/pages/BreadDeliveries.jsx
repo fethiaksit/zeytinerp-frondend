@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import DataTable from "../components/DataTable.jsx";
+import Modal from "../components/Modal.jsx";
 import StatCard from "../components/StatCard.jsx";
 import { breadDeliveriesApi, getErrorMessage } from "../services/api.js";
 import { dateTimeTR, todayISO, money } from "../utils/format.js";
@@ -14,6 +15,9 @@ export default function BreadDeliveries({ notify }) {
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(initialForm);
+  const [priceOpen, setPriceOpen] = useState(false);
+  const [priceDraft, setPriceDraft] = useState("");
+  const [priceSaving, setPriceSaving] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -58,6 +62,38 @@ export default function BreadDeliveries({ notify }) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const openPrice = () => {
+    setPriceDraft(form.unitPrice);
+    setPriceOpen(true);
+  };
+
+  const savePrice = async (event) => {
+    event.preventDefault();
+    const value = priceDraft.trim().replace(",", ".");
+    if (!/^\d+(\.\d{1,2})?$/.test(value) || Number(value) <= 0 || Number(value) > 9999999999) {
+      notify("Pozitif ve en fazla iki ondalık basamaklı bir fiyat girin.");
+      return;
+    }
+    if (editing) {
+      setForm((current) => ({ ...current, unitPrice: value }));
+      setPriceOpen(false);
+      return;
+    }
+    setPriceSaving(true);
+    try {
+      const product = await breadDeliveriesApi.updatePrice(form.productID, { unit_price: value });
+      const savedPrice = String(product.purchase_price);
+      setProducts((current) => current.map((item) => String(item.id) === form.productID ? { ...item, purchase_price: savedPrice } : item));
+      setForm((current) => ({ ...current, unitPrice: savedPrice }));
+      setPriceOpen(false);
+      notify("Alış fiyatı kaydedildi. Sonraki teslimatlarda otomatik kullanılacak.", "success");
+    } catch (error) {
+      notify(getErrorMessage(error));
+    } finally {
+      setPriceSaving(false);
+    }
+  };
+
   const save = async (event) => {
     event.preventDefault();
     const quantity = Number(form.quantity);
@@ -66,7 +102,7 @@ export default function BreadDeliveries({ notify }) {
       return;
     }
     const price = form.unitPrice.trim();
-    if (!/^\d+(\.\d{1,2})?$/.test(price) || Number(price) > 9999999999) {
+    if (!/^\d+(\.\d{1,2})?$/.test(price) || (!editing && Number(price) <= 0) || Number(price) > 9999999999) {
       notify("Geçerli birim alış fiyatı girin (en fazla iki ondalık basamak).");
       return;
     }
@@ -86,7 +122,6 @@ export default function BreadDeliveries({ notify }) {
           ProductID: productID,
           DeliveryDate: day,
           Quantity: quantity,
-          unit_price: price,
           Note: form.note.trim(),
         });
         notify("Gelen ekmekler stoğa eklendi.", "success");
@@ -175,10 +210,15 @@ export default function BreadDeliveries({ notify }) {
               required
             />
           </label>
-          <label>
-            Birim Alış Fiyatı (TL)
-            <input type="number" inputMode="decimal" min="0" max="9999999999" step="0.01" required value={form.unitPrice} onChange={(event) => setForm((current) => ({ ...current, unitPrice: event.target.value }))} disabled={saving} placeholder="Örn. 12,50" />
-          </label>
+          <div>
+            <label>Birim Alış Fiyatı</label>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: 8 }}>
+              <strong>{Number(form.unitPrice) > 0 ? money(form.unitPrice) : "Fiyat belirlenmedi"}</strong>
+              <button className="ghost-button" type="button" onClick={openPrice} disabled={saving || !form.productID}>
+                {Number(form.unitPrice) > 0 ? "Fiyat Değiştir" : "Fiyat Belirle"}
+              </button>
+            </div>
+          </div>
           <div className="span-2" aria-live="polite" style={{ background: "var(--surface-soft)", padding: 16, borderRadius: 8 }}>
             Toplam Alış Tutarı: <strong style={{ fontSize: "1.5rem" }}>{money(Number.isFinite(previewTotal) ? previewTotal : 0)}</strong>
           </div>
@@ -199,7 +239,7 @@ export default function BreadDeliveries({ notify }) {
                 Düzenlemeyi İptal Et
               </button>
             )}
-            <button className="primary-button" type="submit" disabled={saving || (!editing && products.length === 0)}>
+            <button className="primary-button" type="submit" disabled={saving || (!editing && (products.length === 0 || Number(form.unitPrice) <= 0))}>
               {saving ? "Kaydediliyor..." : editing ? "Adedi Güncelle" : "Ekmek Girişini Kaydet"}
             </button>
           </div>
@@ -210,6 +250,20 @@ export default function BreadDeliveries({ notify }) {
           </p>
         )}
       </section>
+
+      <Modal title={editing ? "Bu Teslimatın Fiyatını Düzelt" : "Ekmek Alış Fiyatını Değiştir"} open={priceOpen} onClose={() => { if (!priceSaving) setPriceOpen(false); }}>
+        <form className="form-grid" onSubmit={savePrice}>
+          <p className="span-2">{editing ? "Yalnızca düzenlenen teslimatın fiyatı değişir." : "Yeni fiyat bu ürünün sonraki teslimatlarında kullanılacak. Geçmiş kayıtlar değişmeyecek."}</p>
+          <label className="span-2">
+            Yeni Birim Alış Fiyatı (TL)
+            <input type="number" min="0.01" max="9999999999" step="0.01" inputMode="decimal" required value={priceDraft} disabled={priceSaving} onChange={(event) => setPriceDraft(event.target.value)} />
+          </label>
+          <div className="form-actions span-2">
+            <button className="ghost-button" type="button" onClick={() => setPriceOpen(false)} disabled={priceSaving}>İptal</button>
+            <button className="primary-button" type="submit" disabled={priceSaving}>{priceSaving ? "Kaydediliyor..." : "Fiyatı Kaydet"}</button>
+          </div>
+        </form>
+      </Modal>
 
       <section className="panel">
         <div className="panel-header">
