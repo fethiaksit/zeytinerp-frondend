@@ -2,7 +2,7 @@ import axios from "axios";
 import { clearAuth, getToken } from "../utils/auth.js";
 import { withDateRangeQuery } from "../utils/apiParams.js";
 
-const configuredBaseUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || "http://zeytinerp.herevemarket.com/api";
+const configuredBaseUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || "https://zeytinerp.herevemarket.com/api";
 
 function normalizeApiBaseUrl(url) {
   const trimmed = String(url || "").replace(/\/+$/, "");
@@ -49,9 +49,6 @@ api.interceptors.request.use((config) => {
     }
   }
 
-  console.log("API URL:", import.meta.env.VITE_API_URL);
-  console.log("Request endpoint:", endpoint);
-  console.log("API Request:", method, url, config.data);
   return config;
 });
 
@@ -268,6 +265,8 @@ export const incomeApi = {
 };
 
 export const productsApi = {
+	updateOnline: (id, payload) => api.put(`/products/${id}/online`, payload).then(dataOf),
+	bulkOnline: (payload) => api.post("/products/online/bulk", payload).then(dataOf),
   list: () => api.get("/products").then(dataOf),
   get: (id) => api.get(`/products/${id}`).then(dataOf),
   create: (payload) => api.post("/products", payload).then(dataOf),
