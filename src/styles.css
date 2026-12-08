@@ -1717,3 +1717,22 @@ label {
   .label-sheet { display: flex !important; gap: 0 !important; margin: 0 !important; padding: 0 !important; }
   .product-label { break-inside: avoid; border: 0; box-shadow: none; }
 }
+
+/* Missing-products checklist */
+.shortage-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.shortage-filters button { min-height: 38px; }
+.shortage-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 220px; }
+.shortage-actions button { white-space: nowrap; padding: 7px 10px; font-size: .85rem; }
+.shortage-status { display: inline-block; border-radius: 999px; padding: 5px 10px; font-weight: 800; font-size: .78rem; white-space: nowrap; }
+.shortage-status-pending { background: #fff3d7; color: #835800; }
+.shortage-status-ordered { background: #e7f0ff; color: #1b4e8e; }
+.shortage-status-received { background: #e5f5e8; color: #226438; }
+.shortage-suggestions { display: grid; border: 1px solid var(--line); border-radius: 9px; margin-top: 5px; overflow: hidden; background: var(--surface); max-height: 260px; overflow-y: auto; }
+.shortage-suggestions button { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; text-align: left; gap: 10px; padding: 11px 12px; color: var(--text); background: transparent; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.shortage-suggestions button:hover, .shortage-suggestions button:focus-visible { background: var(--surface-soft); }
+.shortage-suggestions small, .shortage-selection { color: var(--muted); font-size: .78rem; }
+.shortage-hint { margin-top: 16px; color: var(--muted); font-size: .85rem; line-height: 1.5; }
+@media (max-width: 720px) {
+  .shortage-actions { min-width: 185px; }
+  .shortage-filters button { flex: 1 0 auto; }
+}

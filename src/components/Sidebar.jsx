@@ -7,6 +7,7 @@ const links = [
   { path: "/personel", label: "Personel", icon: "●" },
   { path: "/gunluk-kasa", label: "Günlük Kasa", icon: "₺" },
   { path: "/ekmek-girisi", label: "Ekmek Girişi", icon: "🍞" },
+  { path: "/eksik-listesi", label: "Eksik Listesi", icon: "📝" },
   { path: "/cuzdan", label: "Cüzdan", icon: "💵" },
   { path: "/banka-cuzdani", label: "Banka Cüzdanı", icon: "▰" },
   { path: "/finans-borclari", label: "Finans Borçları", icon: "◈" },

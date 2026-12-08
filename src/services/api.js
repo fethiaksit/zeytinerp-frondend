@@ -380,3 +380,13 @@ export const breadDeliveriesApi = {
   create: (payload) => api.post("/bread-deliveries", payload).then(dataOf),
   update: (id, payload) => api.put(`/bread-deliveries/${id}`, payload).then(dataOf),
 };
+
+// This list is independent of inventory movements.
+export const shortagesApi = {
+  list: (status = "active") => api.get("/shortages", { params: { status } }).then(dataOf),
+  searchProducts: (q) => api.get("/shortages/products", { params: { q } }).then(dataOf),
+  create: (payload) => api.post("/shortages", payload).then(dataOf),
+  update: (id, payload) => api.put(`/shortages/${id}`, payload).then(dataOf),
+  setStatus: (id, status) => api.patch(`/shortages/${id}/status`, { status }).then(dataOf),
+  remove: (id) => api.delete(`/shortages/${id}`).then(dataOf),
+};
