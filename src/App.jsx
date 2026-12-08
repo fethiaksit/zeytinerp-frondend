@@ -8,6 +8,7 @@ import Employees from "./pages/Employees.jsx";
 import EmployeeDetail from "./pages/EmployeeDetail.jsx";
 import DailyCash from "./pages/DailyCash.jsx";
 import BreadDeliveries from "./pages/BreadDeliveries.jsx";
+import Shortages from "./pages/Shortages.jsx";
 import FinancialDebtDetail from "./pages/FinancialDebtDetail.jsx";
 import FinancialDebts from "./pages/FinancialDebts.jsx";
 import FinancialAlerts from "./pages/FinancialAlerts.jsx";
@@ -29,6 +30,7 @@ const routes = [
   { path: "/personel", title: "Personel", component: Employees },
   { path: "/gunluk-kasa", title: "Günlük Kasa", component: DailyCash },
   { path: "/ekmek-girisi", title: "Ekmek Girişi", component: BreadDeliveries },
+  { path: "/eksik-listesi", title: "Eksik Listesi", component: Shortages },
   { path: "/banka-cuzdani", title: "Banka Cüzdanı", component: BankWallet },
   { path: "/finans-borclari", title: "Finans Borçları", component: FinancialDebts },
   { path: "/finans-uyarilari", title: "Finans Uyarıları", component: FinancialAlerts },
