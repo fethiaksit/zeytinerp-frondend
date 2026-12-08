@@ -1717,3 +1717,9 @@ label {
   .label-sheet { display: flex !important; gap: 0 !important; margin: 0 !important; padding: 0 !important; }
   .product-label { break-inside: avoid; border: 0; box-shadow: none; }
 }
+/* Reuse the ERP panels and tables for online catalog management. */
+.online-controls { display:flex; gap:16px; align-items:end; flex-wrap:wrap; margin:16px 0; }
+.online-controls label, .online-form label { display:flex; flex-direction:column; gap:6px; }
+.online-form { display:grid; gap:16px; }
+.online-form input[type="checkbox"] { width:auto; }
+.online-form label:has(input[type="checkbox"]) { flex-direction:row; align-items:center; }
