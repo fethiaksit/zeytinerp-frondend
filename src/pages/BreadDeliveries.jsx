@@ -47,9 +47,9 @@ export default function BreadDeliveries({ notify }) {
     return () => { active = false; };
   }, [day]);
 
-  const clearEdit = () => {
+  const clearEdit = (keepOperation = false) => {
     setEditing(null);
-    setOperation("delivery");
+    if (!keepOperation) setOperation("delivery");
     setForm((current) => {
       const product = products.find((item) => String(item.id) === current.productID) || products[0];
       return { productID: String(product?.id || ""), quantity: "", unitPrice: String(product?.purchase_price ?? ""), note: "" };
@@ -135,7 +135,7 @@ export default function BreadDeliveries({ notify }) {
         });
         notify(operation === "return" ? "Ekmek iadesi kaydedildi ve stoktan düşüldü." : "Gelen ekmekler stoğa eklendi.", "success");
       }
-      clearEdit();
+      clearEdit(true);
       const list = await breadDeliveriesApi.list(day);
       setRows(rowsForDay(list, day));
     } catch (error) {
@@ -190,8 +190,27 @@ export default function BreadDeliveries({ notify }) {
             <p>Girişler stoğa eklenir, fırına iadeler stoktan düşülür.</p>
           </div>
         </div>
+        <div className="filter-row" role="group" aria-label="Ekmek işlem türü" style={{ marginBottom: 18, display: "flex", gap: 12, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className={operation === "delivery" ? "primary-button" : "ghost-button"}
+            aria-pressed={operation === "delivery"}
+            disabled={saving || Boolean(editing)}
+            onClick={() => setOperation("delivery")}
+          >
+            Gelen Ekmek
+          </button>
+          <button
+            type="button"
+            className={operation === "return" ? "primary-button" : "ghost-button"}
+            aria-pressed={operation === "return"}
+            disabled={saving || Boolean(editing)}
+            onClick={() => setOperation("return")}
+          >
+            Ekmek İadesi
+          </button>
+        </div>
         <form className="form-grid" onSubmit={save}>
-          <label>İşlem Türü<select value={operation} disabled={saving || Boolean(editing)} onChange={(event) => { setOperation(event.target.value); const product = products.find((item) => String(item.id) === form.productID); setForm((current) => ({ ...current, unitPrice: String(product?.purchase_price ?? "") })); }}><option value="delivery">Gelen Ekmek</option><option value="return">İade Ekmek</option></select></label>
           <label>
             Teslimat Tarihi
             <input type="date" value={day} onChange={(event) => changeDay(event.target.value)} disabled={saving} required />
@@ -287,7 +306,7 @@ export default function BreadDeliveries({ notify }) {
       <section className="panel">
         <div className="panel-header">
           <div>
-            <h2>{day === marketToday() ? "Bugünkü Ekmek Teslimatları" : "Günlük Ekmek Teslimatları"}</h2>
+            <h2>{day === marketToday() ? "Bugünkü Ekmek Girişleri ve İadeleri" : "Günlük Ekmek Girişleri ve İadeleri"}</h2>
             <p>Yalnızca seçilen güne ait kayıtlar gösterilir.</p>
           </div>
         </div>
@@ -299,7 +318,7 @@ export default function BreadDeliveries({ notify }) {
           columns={columns}
           rows={visibleRows}
           loading={loading}
-          emptyText="Seçilen tarihte henüz ekmek teslimatı yok."
+          emptyText="Seçilen tarihte henüz ekmek girişi veya iade kaydı yok."
         />
       </section>
     </div>
