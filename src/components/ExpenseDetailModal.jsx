@@ -2,7 +2,13 @@ import Modal from "./Modal.jsx";
 import { categoryLabel, money } from "../utils/format.js";
 
 export default function ExpenseDetailModal({ detail, onClose, onRetry }) {
-  const total = detail.rows.reduce((sum, row) => sum + expenseAmount(row), 0);
+  const payments = detail.supplierPayments || [];
+  const cashPayments = payments.filter((row) => ["cash", "nakit"].includes(String(row.payment_method || "").trim().toLowerCase()));
+  const nonCashPayments = payments.filter((row) => !cashPayments.includes(row));
+  const sumRows = (rows) => rows.reduce((sum, row) => sum + expenseAmount(row), 0);
+  const ordinaryTotal = sumRows(detail.rows);
+  const cashPaymentTotal = sumRows(cashPayments);
+  const total = ordinaryTotal + cashPaymentTotal;
 
   return (
     <Modal
@@ -26,15 +32,37 @@ export default function ExpenseDetailModal({ detail, onClose, onRetry }) {
         </div>
       ) : (
         <>
+          <h3>Normal Giderler</h3>
           {detail.rows.length === 0 ? (
-            <div className="expense-detail-state empty">Bugün gider kaydı bulunamadı.</div>
+            <div className="expense-detail-state empty">Bugün normal gider kaydı bulunamadı.</div>
           ) : (
             <ExpenseRows rows={detail.rows} />
           )}
           <div className="expense-detail-total">
-            <span>Toplam Gider</span>
+            <span>Normal Gider Toplamı</span>
+            <strong>{money(ordinaryTotal)}</strong>
+          </div>
+          <h3>Firmalara Yapılan Nakit Ödemeler</h3>
+          {cashPayments.length ? <ExpenseRows rows={cashPayments} /> : <div className="expense-detail-state empty">Bugün nakit firma ödemesi yok.</div>}
+          <div className="expense-detail-total">
+            <span>Nakit Firma Ödemeleri</span>
+            <strong>{money(cashPaymentTotal)}</strong>
+          </div>
+          <div className="expense-detail-total">
+            <span>Toplam Gider (Dashboard)</span>
             <strong>{money(total)}</strong>
           </div>
+          {nonCashPayments.length > 0 && (
+            <>
+              <h3>Diğer Firma Ödemeleri</h3>
+              <p className="note-text">Nakit dışı ödemeler mevcut kasa gideri hesabına dahil edilmez.</p>
+              <ExpenseRows rows={nonCashPayments} />
+              <div className="expense-detail-total">
+                <span>Nakit Dışı Firma Ödemeleri</span>
+                <strong>{money(sumRows(nonCashPayments))}</strong>
+              </div>
+            </>
+          )}
         </>
       )}
     </Modal>
@@ -98,7 +126,7 @@ function CategoryBadge({ value }) {
     market_gideri: "success",
     diger: "muted",
   };
-  return <span className={`badge ${tones[value] || "info"}`}>{categoryLabel(value)}</span>;
+  return <span className={`badge ${tones[value] || "info"}`}>{value === "firma_odeme" ? "Firma Ödemesi" : categoryLabel(value)}</span>;
 }
 
 function PaymentBadge({ value }) {
@@ -108,7 +136,9 @@ function PaymentBadge({ value }) {
     nakit: "Nakit",
     bank: "Banka",
     banka: "Banka",
-    bank_transfer: "Banka",
+    bank_transfer: "Havale/EFT",
+    current_account: "Cari",
+    other: "Diğer",
     havale_eft: "Havale/EFT",
     credit_card: "Kredi Kartı",
     kredi_kartı: "Kredi Kartı",
@@ -157,5 +187,6 @@ function expenseTime(row) {
 }
 
 function expenseDescription(row) {
+  if (row?.supplier_name) return [row.supplier_name, row.note].filter(Boolean).join(" — ");
   return row?.note || row?.description || row?.title || "-";
 }
