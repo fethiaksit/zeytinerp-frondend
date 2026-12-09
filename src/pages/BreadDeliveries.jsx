@@ -17,6 +17,7 @@ export default function BreadDeliveries({ notify }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [operation, setOperation] = useState("delivery");
   const [form, setForm] = useState(initialForm);
   const [priceOpen, setPriceOpen] = useState(false);
   const [priceDraft, setPriceDraft] = useState("");
@@ -48,6 +49,7 @@ export default function BreadDeliveries({ notify }) {
 
   const clearEdit = () => {
     setEditing(null);
+    setOperation("delivery");
     setForm((current) => {
       const product = products.find((item) => String(item.id) === current.productID) || products[0];
       return { productID: String(product?.id || ""), quantity: "", unitPrice: String(product?.purchase_price ?? ""), note: "" };
@@ -62,6 +64,7 @@ export default function BreadDeliveries({ notify }) {
 
   const startEdit = (row) => {
     setEditing(row.id);
+    setOperation(row.operation === "return" ? "return" : "delivery");
     setForm({ productID: String(row.product_id), quantity: String(row.quantity), unitPrice: String(row.unit_price ?? ""), note: row.note || "" });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -78,7 +81,7 @@ export default function BreadDeliveries({ notify }) {
       notify("Pozitif ve en fazla iki ondalık basamaklı bir fiyat girin.");
       return;
     }
-    if (editing) {
+    if (editing || operation === "return") {
       setForm((current) => ({ ...current, unitPrice: value }));
       setPriceOpen(false);
       return;
@@ -125,10 +128,12 @@ export default function BreadDeliveries({ notify }) {
         await breadDeliveriesApi.create({
           ProductID: productID,
           DeliveryDate: day,
+          operation,
+          ...(operation === "return" ? { unit_price: price } : {}),
           Quantity: quantity,
           Note: form.note.trim(),
         });
-        notify("Gelen ekmekler stoğa eklendi.", "success");
+        notify(operation === "return" ? "Ekmek iadesi kaydedildi ve stoktan düşüldü." : "Gelen ekmekler stoğa eklendi.", "success");
       }
       clearEdit();
       const list = await breadDeliveriesApi.list(day);
@@ -141,14 +146,20 @@ export default function BreadDeliveries({ notify }) {
   };
 
   const visibleRows = rowsForDay(rows, day);
-  const totalQuantity = visibleRows.reduce((sum, row) => sum + Number(row.quantity || 0), 0);
-  const totalCost = visibleRows.reduce((sum, row) => sum + Number(row.total_amount ?? 0), 0);
+  const incoming = visibleRows.filter((row) => row.operation !== "return");
+  const returned = visibleRows.filter((row) => row.operation === "return");
+  const sumQuantity = (list) => list.reduce((sum, row) => sum + Number(row.quantity || 0), 0);
+  const sumCost = (list) => list.reduce((sum, row) => sum + Number(row.total_amount ?? 0), 0);
+  const totalQuantity = sumQuantity(incoming);
+  const returnQuantity = sumQuantity(returned);
+  const totalCost = sumCost(incoming) - sumCost(returned);
   const previewTotal = Math.round(Number(form.unitPrice || 0) * 100) * Number(form.quantity || 0) / 100;
   const columns = [
     { key: "product_name", header: "Ekmek Türü" },
-    { key: "quantity", header: "Gelen Adet", align: "right", render: (row) => <strong>{row.quantity}</strong> },
+    { key: "operation", header: "İşlem Türü", render: (row) => row.operation === "return" ? "İade" : "Giriş" },
+    { key: "quantity", header: "Adet", align: "right", render: (row) => <strong>{row.operation === "return" ? "−" : "+"}{row.quantity}</strong> },
     { key: "unit_price", header: "Birim Alış", align: "right", render: (row) => row.unit_price == null ? "—" : money(row.unit_price) },
-    { key: "total_amount", header: "Toplam Tutar", align: "right", render: (row) => row.total_amount == null ? "—" : money(row.total_amount) },
+    { key: "total_amount", header: "Toplam Tutar", align: "right", render: (row) => row.total_amount == null ? "—" : money(Number(row.total_amount) * (row.operation === "return" ? -1 : 1)) },
     { key: "note", header: "Açıklama", render: (row) => row.note || "—" },
     { key: "created_at", header: "Kayıt Saati", render: (row) => dateTimeTR(row.created_at) },
     {
@@ -166,18 +177,21 @@ export default function BreadDeliveries({ notify }) {
     <div className="page-stack">
       <div className="stat-grid">
         <StatCard title="Seçili Gün Gelen Ekmek" value={`${totalQuantity} adet`} tone="success" />
-        <StatCard title="Teslimat Kaydı" value={visibleRows.length} />
-        <StatCard title="Günlük Toplam Alış Tutarı" value={money(totalCost)} />
+        <StatCard title="İade Edilen Ekmek" value={`${returnQuantity} adet`} />
+        <StatCard title="Net Alış Adedi" value={`${totalQuantity - returnQuantity} adet`} />
+        <StatCard title="İade Tutarı" value={money(sumCost(returned))} />
+        <StatCard title="Günlük Net Alış Tutarı" value={money(totalCost)} />
       </div>
 
       <section className="panel">
         <div className="panel-header">
           <div>
-            <h2>{editing ? "Ekmek Girişini Düzelt" : "Gelen Ekmek Girişi"}</h2>
-            <p>Her teslimatta gelen ekmek adedini kaydedin. Kayıtlar doğrudan ürün stoğuna eklenir.</p>
+            <h2>{editing ? "Ekmek Kaydını Düzelt" : operation === "return" ? "Fırına Ekmek İadesi" : "Gelen Ekmek Girişi"}</h2>
+            <p>Girişler stoğa eklenir, fırına iadeler stoktan düşülür.</p>
           </div>
         </div>
         <form className="form-grid" onSubmit={save}>
+          <label>İşlem Türü<select value={operation} disabled={saving || Boolean(editing)} onChange={(event) => { setOperation(event.target.value); const product = products.find((item) => String(item.id) === form.productID); setForm((current) => ({ ...current, unitPrice: String(product?.purchase_price ?? "") })); }}><option value="delivery">Gelen Ekmek</option><option value="return">İade Ekmek</option></select></label>
           <label>
             Teslimat Tarihi
             <input type="date" value={day} onChange={(event) => changeDay(event.target.value)} disabled={saving} required />
@@ -201,7 +215,7 @@ export default function BreadDeliveries({ notify }) {
             </select>
           </label>
           <label>
-            Gelen Ekmek Adedi
+            {operation === "return" ? "İade Ekmek Adedi" : "Gelen Ekmek Adedi"}
             <input
               type="number"
               inputMode="numeric"
@@ -225,7 +239,7 @@ export default function BreadDeliveries({ notify }) {
             </div>
           </div>
           <div className="span-2" aria-live="polite" style={{ background: "var(--surface-soft)", padding: 16, borderRadius: 8 }}>
-            Toplam Alış Tutarı: <strong style={{ fontSize: "1.5rem" }}>{money(Number.isFinite(previewTotal) ? previewTotal : 0)}</strong>
+            {operation === "return" ? "Toplam İade Tutarı" : "Toplam Alış Tutarı"}: <strong style={{ fontSize: "1.5rem" }}>{money(Number.isFinite(previewTotal) ? previewTotal : 0)}</strong>
           </div>
           <label>
             Açıklama (isteğe bağlı)
@@ -245,7 +259,7 @@ export default function BreadDeliveries({ notify }) {
               </button>
             )}
             <button className="primary-button" type="submit" disabled={saving || (!editing && (products.length === 0 || Number(form.unitPrice) <= 0))}>
-              {saving ? "Kaydediliyor..." : editing ? "Adedi Güncelle" : "Ekmek Girişini Kaydet"}
+              {saving ? "Kaydediliyor..." : editing ? "Adedi Güncelle" : operation === "return" ? "İadeyi Kaydet" : "Ekmek Girişini Kaydet"}
             </button>
           </div>
         </form>
@@ -256,9 +270,9 @@ export default function BreadDeliveries({ notify }) {
         )}
       </section>
 
-      <Modal title={editing ? "Bu Teslimatın Fiyatını Düzelt" : "Ekmek Alış Fiyatını Değiştir"} open={priceOpen} onClose={() => { if (!priceSaving) setPriceOpen(false); }}>
+      <Modal title={editing || operation === "return" ? "Bu İşlemin Fiyatını Düzelt" : "Ekmek Alış Fiyatını Değiştir"} open={priceOpen} onClose={() => { if (!priceSaving) setPriceOpen(false); }}>
         <form className="form-grid" onSubmit={savePrice}>
-          <p className="span-2">{editing ? "Yalnızca düzenlenen teslimatın fiyatı değişir." : "Yeni fiyat bu ürünün sonraki teslimatlarında kullanılacak. Geçmiş kayıtlar değişmeyecek."}</p>
+          <p className="span-2">{editing || operation === "return" ? "Yalnızca bu işlemin fiyatı değişir." : "Yeni fiyat bu ürünün sonraki teslimatlarında kullanılacak. Geçmiş kayıtlar değişmeyecek."}</p>
           <label className="span-2">
             Yeni Birim Alış Fiyatı (TL)
             <input type="number" min="0.01" max="9999999999" step="0.01" inputMode="decimal" required value={priceDraft} disabled={priceSaving} onChange={(event) => setPriceDraft(event.target.value)} />
