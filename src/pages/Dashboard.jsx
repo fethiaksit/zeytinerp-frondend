@@ -123,9 +123,26 @@ export default function Dashboard({ notify }) {
     setExpenseDetail({ date, rows: [], loading: true, error: "" });
 
     try {
-      const response = await expensesApi.byDate(date);
+      const [response, payments, firms] = await Promise.all([
+        expensesApi.byDate(date),
+        supplierTransactionsApi.list({ type: "payment" }),
+        suppliersApi.list(),
+      ]);
       if (expenseDetailRequestRef.current !== requestId) return;
-      setExpenseDetail({ date, rows: expenseRowsOf(response), loading: false, error: "" });
+      if (!Array.isArray(payments) || !Array.isArray(firms)) throw new Error("Firma ödeme bilgileri alınamadı.");
+      const firmNames = new Map(firms.map((firm) => [String(firm.id), firm.name]));
+      const supplierPayments = payments
+        .filter((row) => row.type === "payment" && String(row.transaction_date || "").slice(0, 10) === date)
+        .map((row) => ({
+          ...row,
+          id: `supplier-payment-${row.id}`,
+          category: "firma_odeme",
+          amount: row.amount_try,
+          expense_date: row.transaction_date,
+          supplier_name: firmNames.get(String(row.supplier_id)) || `Firma #${row.supplier_id}`,
+          source: "supplier_payment",
+        }));
+      setExpenseDetail({ date, rows: expenseRowsOf(response), supplierPayments, loading: false, error: "" });
     } catch (error) {
       if (expenseDetailRequestRef.current !== requestId) return;
       setExpenseDetail({
