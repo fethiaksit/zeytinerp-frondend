@@ -2,7 +2,7 @@ import axios from "axios";
 import { clearAuth, getToken } from "../utils/auth.js";
 import { withDateRangeQuery } from "../utils/apiParams.js";
 
-const configuredBaseUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || "http://zeytinerp.herevemarket.com/api";
+const configuredBaseUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || "/api";
 
 function normalizeApiBaseUrl(url) {
   const trimmed = String(url || "").replace(/\/+$/, "");
