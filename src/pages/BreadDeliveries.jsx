@@ -22,6 +22,7 @@ export default function BreadDeliveries({ notify }) {
   const [priceOpen, setPriceOpen] = useState(false);
   const [priceDraft, setPriceDraft] = useState("");
   const [priceSaving, setPriceSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -145,6 +146,23 @@ export default function BreadDeliveries({ notify }) {
     }
   };
 
+  const removeRecord = async () => {
+    if (!deleteTarget || saving) return;
+    const row = deleteTarget;
+    setSaving(true);
+    try {
+      await breadDeliveriesApi.remove(row.id);
+      setRows((current) => current.filter((item) => item.id !== row.id));
+      if (editing === row.id) clearEdit();
+      setDeleteTarget(null);
+      notify("Ekmek kaydı silindi. Stok ve günlük toplamlar güncellendi.", "success");
+    } catch (error) {
+      notify(getErrorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const visibleRows = rowsForDay(rows, day);
   const incoming = visibleRows.filter((row) => row.operation !== "return");
   const returned = visibleRows.filter((row) => row.operation === "return");
@@ -166,9 +184,14 @@ export default function BreadDeliveries({ notify }) {
       key: "actions",
       header: "İşlem",
       render: (row) => (
-        <button className="ghost-button" type="button" onClick={() => startEdit(row)} disabled={saving}>
-          Düzenle
-        </button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button className="ghost-button" type="button" onClick={() => startEdit(row)} disabled={saving || priceSaving}>
+            Düzenle
+          </button>
+          <button className="ghost-button" style={{ color: "#b91c1c" }} type="button" onClick={() => setDeleteTarget(row)} disabled={saving || priceSaving}>
+            Sil
+          </button>
+        </div>
       ),
     },
   ];
@@ -288,6 +311,19 @@ export default function BreadDeliveries({ notify }) {
           </p>
         )}
       </section>
+
+      <Modal title="Ekmek Kaydını Sil" open={Boolean(deleteTarget)} onClose={() => { if (!saving) setDeleteTarget(null); }}>
+        {deleteTarget && (
+          <div className="page-stack">
+            <p><strong>{deleteTarget.product_name}</strong> — {deleteTarget.quantity} adet {deleteTarget.operation === "return" ? "iade" : "giriş"} ({money(deleteTarget.total_amount)})</p>
+            <p>{deleteTarget.operation === "return" ? "Silinen iadenin adedi stoğa geri eklenir." : "Silinen girişin adedi stoktan düşülür."} Günlük toplamlar yeniden hesaplanır. Bu işlem geri alınamaz.</p>
+            <div className="form-actions">
+              <button className="ghost-button" type="button" disabled={saving} onClick={() => setDeleteTarget(null)}>Vazgeç</button>
+              <button className="primary-button" style={{ background: "#b91c1c", color: "#fff" }} type="button" disabled={saving} onClick={removeRecord}>{saving ? "Siliniyor..." : "Kaydı Sil"}</button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal title={editing || operation === "return" ? "Bu İşlemin Fiyatını Düzelt" : "Ekmek Alış Fiyatını Değiştir"} open={priceOpen} onClose={() => { if (!priceSaving) setPriceOpen(false); }}>
         <form className="form-grid" onSubmit={savePrice}>
