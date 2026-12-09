@@ -21,8 +21,10 @@ import Reports from "./pages/Reports.jsx";
 import BankWallet from "./pages/BankWallet.jsx";
 import Wallet from "./pages/Wallet.jsx";
 import Customers from "./pages/Customers.jsx";
+import ProductImages from "./pages/ProductImages.jsx";
 const routes = [
   { path: "/", title: "Dashboard", component: Dashboard },
+  { path: "/urun-gorselleri", title: "Ürün Görselleri", component: ProductImages },
   { path: "/cuzdan", title: "Cüzdan", component: Wallet },
   { path: "/firmalar", title: "Firmalar", component: Suppliers },
   { path: "/cari-musteriler", title: "Cari Müşteriler", component: Customers },
