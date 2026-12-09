@@ -273,6 +273,20 @@ export const productsApi = {
   update: (id, payload) => api.put(`/products/${id}`, payload).then(dataOf),
   remove: (id) => api.delete(`/products/${id}`).then(dataOf),
   stock: (id) => api.get(`/products/${id}/stock`).then(dataOf),
+  importImage: (id, url) => api.post(`/products/${id}/image-from-url`, { url }).then(dataOf),
+  uploadImage: (id, file) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    return api.post(`/products/${id}/image-upload`, formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    }).then(dataOf);
+  },
+};
+
+export const stockCountsApi = {
+  summary: () => api.get("/stock-counts/summary").then(dataOf),
+  preview: (entries) => api.post("/stock-counts/preview", { entries }).then(dataOf),
+  commit: (entries) => api.post("/stock-counts/commit", { entries }).then(dataOf),
 };
 
 export const stockMovementsApi = {

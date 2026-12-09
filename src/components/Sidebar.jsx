@@ -2,6 +2,8 @@ import { clearAuth } from "../utils/auth.js";
 
 const links = [
   { path: "/online-urunler", label: "Online Ürünler", icon: "▦" },
+  { path: "/urun-gorselleri", label: "Ürün Görselleri", icon: "🖼" },
+  { path: "/stok-sayimi", label: "Stok Sayımı", icon: "📦" },
   { path: "/", label: "Dashboard", icon: "▣" },
   { path: "/firmalar", label: "Firmalar", icon: "◆" },
   { path: "/cari-musteriler", label: "Cari Müşteriler", icon: "◉" },

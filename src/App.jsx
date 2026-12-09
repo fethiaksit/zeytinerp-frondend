@@ -22,9 +22,13 @@ import BankWallet from "./pages/BankWallet.jsx";
 import Wallet from "./pages/Wallet.jsx";
 import Customers from "./pages/Customers.jsx";
 import OnlineProducts from "./pages/OnlineProducts.jsx";
+import ProductImages from "./pages/ProductImages.jsx";
+import StockCount from "./pages/StockCount.jsx";
 const routes = [
   { path: "/", title: "Dashboard", component: Dashboard },
   { path: "/online-urunler", title: "Online Ürünler", component: OnlineProducts },
+  { path: "/urun-gorselleri", title: "Ürün Görselleri", component: ProductImages },
+  { path: "/stok-sayimi", title: "Toplu Stok Sayımı", component: StockCount },
   { path: "/cuzdan", title: "Cüzdan", component: Wallet },
   { path: "/firmalar", title: "Firmalar", component: Suppliers },
   { path: "/cari-musteriler", title: "Cari Müşteriler", component: Customers },
