@@ -17,6 +17,7 @@ export default function OnlineProducts({ notify }) {
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
+  const [readiness, setReadiness] = useState("");
   const [selected, setSelected] = useState([]);
   const [scope, setScope] = useState("selected");
   const [action, setAction] = useState("publish");
@@ -33,8 +34,23 @@ export default function OnlineProducts({ notify }) {
   };
   useEffect(() => { load(); }, []);
   useEffect(() => { setPreview(null); }, [category, selected, scope, action, percent]);
+  const readinessOf = (p) => {
+    if (p.is_online_active && p.is_active) return "live";
+    if (Number(p.stock ?? 0) <= 0) return "needs_count";
+    if (!p.sale_price || Number(p.sale_price) <= 0) return "needs_price";
+    if (!p.image_url || !String(p.image_url).trim()) return "needs_image";
+    return "ready";
+  };
+  const readinessLabel = {
+    live: "İnternette yayında",
+    needs_count: "Sayım gerekli",
+    needs_price: "Fiyat onayı gerekli",
+    needs_image: "Görsel eksik",
+    ready: "Satışa hazır",
+  };
   const categories = [...new Set(products.map(p => p.category).filter(Boolean))].sort();
-  const filtered = useMemo(() => products.filter(p => (!category || p.category === category) && `${p.name} ${p.barcode || ""}`.toLocaleLowerCase("tr").includes(search.toLocaleLowerCase("tr"))), [products,category,search]);
+  const filtered = useMemo(() => products.filter(p => (!category || p.category === category) && (!readiness || readinessOf(p) === readiness) && `${p.name} ${p.barcode || ""}`.toLocaleLowerCase("tr").includes(search.toLocaleLowerCase("tr"))), [products,category,readiness,search]);
+  const selectReady = () => setSelected(filtered.filter(p => readinessOf(p) === "ready").map(p => p.id));
   const toggle = (id) => setSelected(ids => ids.includes(id) ? ids.filter(x => x !== id) : [...ids,id]);
   const edit = (p) => {
     setEditing(p);
@@ -64,6 +80,8 @@ export default function OnlineProducts({ notify }) {
       <div className="online-controls">
         <label>Ürün veya barkod<input value={search} onChange={e => setSearch(e.target.value)} /></label>
         <label>Kategori<select value={category} disabled={busy} onChange={e => {setCategory(e.target.value);setSelected([]);}}><option value="">Tüm kategoriler</option>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
+        <label>Hazırlık durumu<select value={readiness} disabled={busy} onChange={e => {setReadiness(e.target.value);setSelected([]);}}><option value="">Tümü</option><option value="ready">Satışa hazır</option><option value="live">İnternette yayında</option><option value="needs_count">Sayım gerekli</option><option value="needs_image">Görsel eksik</option><option value="needs_price">Fiyat onayı gerekli</option></select></label>
+        {isAdmin && <button type="button" disabled={busy || loading} onClick={selectReady}>Satışa Hazırları Seç</button>}
         <span>{filtered.length} ürün · {selected.length} seçili</span>
       </div>
       {isAdmin && <div className="online-controls">
@@ -81,6 +99,7 @@ export default function OnlineProducts({ notify }) {
         {key:"sale_price",header:"ERP fiyatı",render:p => money(p.sale_price)},
         {key:"stock",header:"Kullanılabilir stok"},
         {key:"online",header:"Online",render:p => !p.is_active ? "ERP pasif" : p.is_online_active ? "Yayında" : "Kapalı"},
+        {key:"readiness",header:"Hazırlık",render:p => readinessLabel[readinessOf(p)]},
         {key:"campaign",header:"Kampanya",render:p => p.is_campaign ? money(p.campaign_price) : "—"},
         {key:"edit",header:"",render:p => <button type="button" disabled={!isAdmin || busy} onClick={() => edit(p)}>Düzenle</button>},
       ]} />

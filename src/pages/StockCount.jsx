@@ -128,10 +128,12 @@ export default function StockCount({ notify }) {
     if (!preview || !rows.length) return;
     setBusy(true);
     try {
+      const previewById = new Map((preview || []).map((p) => [p.product_id, p]));
       const entries = rows.map((r) => ({
         product_id: r.product_id,
         barcode: r.barcode,
         counted_qty: r.counted_qty,
+        expected_current_stock: previewById.get(r.product_id)?.current_stock ?? String(r.system_stock),
         note: r.note,
       }));
       const res = await stockCountsApi.commit(entries);
