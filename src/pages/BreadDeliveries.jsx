@@ -273,7 +273,7 @@ export default function BreadDeliveries({ notify }) {
           </label>
           <div className="form-actions span-2">
             {editing && (
-              <button type="button" className="ghost-button" onClick={clearEdit} disabled={saving}>
+              <button type="button" className="ghost-button" onClick={() => clearEdit()} disabled={saving}>
                 Düzenlemeyi İptal Et
               </button>
             )}
