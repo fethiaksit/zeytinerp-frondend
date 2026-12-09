@@ -25,6 +25,8 @@ export default function OnlineProducts({ notify }) {
   const [preview, setPreview] = useState(null);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({});
+  const [modalImageUrl, setModalImageUrl] = useState("");
+  const [modalPreviewUrl, setModalPreviewUrl] = useState("");
   const isAdmin = String(getUser()?.role || "").toLowerCase() === "admin";
   const load = async () => {
     setLoading(true);
@@ -54,7 +56,27 @@ export default function OnlineProducts({ notify }) {
   const toggle = (id) => setSelected(ids => ids.includes(id) ? ids.filter(x => x !== id) : [...ids,id]);
   const edit = (p) => {
     setEditing(p);
+    setModalImageUrl(p.image_source_url || "");
+    setModalPreviewUrl("");
     setForm({ is_online_active:p.is_online_active, is_campaign:p.is_campaign, campaign_price:p.campaign_price ?? "", campaign_start_at:localDate(p.campaign_start_at), campaign_end_at:localDate(p.campaign_end_at), online_description:p.online_description || "", online_sort_order:p.online_sort_order || 0 });
+  };
+  const importModalImage = async () => {
+    if (!editing || !modalImageUrl.trim()) return;
+    setBusy(true);
+    try {
+      const updated = await productsApi.importImage(editing.id, modalImageUrl.trim());
+      setEditing(updated); setModalPreviewUrl(""); await load();
+      notify("Ürün görseli URL üzerinden kaydedildi.", "success");
+    } catch (error) { notify(getErrorMessage(error)); } finally { setBusy(false); }
+  };
+  const removeModalImage = async () => {
+    if (!editing) return;
+    setBusy(true);
+    try {
+      const updated = await productsApi.removeImage(editing.id);
+      setEditing(updated); setModalImageUrl(""); setModalPreviewUrl(""); await load();
+      notify("Ürün görseli kaldırıldı.", "success");
+    } catch (error) { notify(getErrorMessage(error)); } finally { setBusy(false); }
   };
   const save = async (event) => {
     event.preventDefault(); setBusy(true);
@@ -114,6 +136,18 @@ export default function OnlineProducts({ notify }) {
         <label>Bitiş (yerel saat)<input type="datetime-local" value={form.campaign_end_at || ""} onChange={e => field("campaign_end_at",e.target.value)} /></label>
         <label>Online açıklama<textarea maxLength={10000} value={form.online_description || ""} onChange={e => field("online_description",e.target.value)} /></label>
         <label>Sıralama<input type="number" min={-1000000} max={1000000} value={form.online_sort_order ?? 0} onChange={e => field("online_sort_order",e.target.value)} /></label>
+        <hr />
+        <div>
+          <strong>Ürün Görseli (URL ile Ekle / Değiştir)</strong>
+          <div style={{ display:"flex", gap:8, alignItems:"center", marginTop:6 }}>
+            {editing?.image_url && <img src={editing.image_url} alt={editing.name} style={{ width:48, height:48, objectFit:"contain" }} />}
+            {modalPreviewUrl && <img src={modalPreviewUrl} alt="Önizleme" style={{ width:48, height:48, objectFit:"contain", border:"1px solid #16a34a" }} />}
+            <input type="url" value={modalImageUrl} disabled={busy} onChange={e => setModalImageUrl(e.target.value)} placeholder="https://..." style={{ flex:1 }} />
+            <button type="button" disabled={busy || !modalImageUrl.trim()} onClick={() => setModalPreviewUrl(modalImageUrl.trim())}>Önizle</button>
+            <button type="button" disabled={busy || !modalImageUrl.trim()} onClick={importModalImage}>{editing?.image_url ? "Görseli Değiştir" : "Görseli Kaydet"}</button>
+            {editing?.image_url && <button type="button" disabled={busy} onClick={removeModalImage}>Kaldır</button>}
+          </div>
+        </div>
         <button type="submit" disabled={busy}>Kaydet</button>
       </form>
     </Modal>

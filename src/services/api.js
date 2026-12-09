@@ -281,6 +281,7 @@ export const productsApi = {
       headers: { "Content-Type": "multipart/form-data" },
     }).then(dataOf);
   },
+  removeImage: (id) => api.delete(`/products/${id}/image`).then(dataOf),
 };
 
 export const stockCountsApi = {
