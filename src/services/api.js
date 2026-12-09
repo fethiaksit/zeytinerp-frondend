@@ -379,6 +379,7 @@ export const breadDeliveriesApi = {
   list: (date) => api.get("/bread-deliveries", { params: { date } }).then(dataOf),
   create: (payload) => api.post("/bread-deliveries", payload).then(dataOf),
   update: (id, payload) => api.put(`/bread-deliveries/${id}`, payload).then(dataOf),
+  remove: (id) => api.delete(`/bread-deliveries/${id}`).then(dataOf),
 };
 
 // This list is independent of inventory movements.
