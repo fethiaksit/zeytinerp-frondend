@@ -3,6 +3,7 @@ import DataTable from "../components/DataTable.jsx";
 import ExpenseDetailModal from "../components/ExpenseDetailModal.jsx";
 import StatCard from "../components/StatCard.jsx";
 import {
+  breadDeliveriesApi,
   dailyCashApi,
   dashboardApi,
   employeeTransactionsApi,
@@ -309,6 +310,7 @@ export default function Dashboard({ notify }) {
           error={todayVisitsError}
         />
       </section>
+      <BreadReturnsPanel />
       <div className="content-grid">
         <section className="panel">
           <div className="panel-header">
@@ -343,6 +345,65 @@ export default function Dashboard({ notify }) {
         onRetry={openTodayExpenses}
       />
     </div>
+  );
+}
+
+function BreadReturnsPanel() {
+  const [day, setDay] = useState(() => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()));
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    setRows([]);
+    breadDeliveriesApi.list(day)
+      .then((data) => {
+        if (!Array.isArray(data)) throw new Error("İade kayıtları okunamadı.");
+        if (active) setRows(data.filter((row) => row.operation === "return" && String(row.delivery_date || "").slice(0, 10) === day));
+      })
+      .catch((err) => { if (active) setError(getErrorMessage(err)); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [day, revision]);
+
+  const quantity = rows.reduce((sum, row) => sum + Number(row.quantity || 0), 0);
+  const amount = rows.reduce((sum, row) => sum + Number(row.total_amount || 0), 0);
+  const columns = [
+    { key: "product_name", header: "Ekmek Türü" },
+    { key: "quantity", header: "İade Adedi", align: "right" },
+    { key: "unit_price", header: "Birim Fiyat", align: "right", render: (row) => money(row.unit_price) },
+    { key: "total_amount", header: "İade Tutarı", align: "right", render: (row) => money(row.total_amount) },
+    { key: "note", header: "Açıklama", render: (row) => row.note || "—" },
+    { key: "created_at", header: "Kayıt Saati", render: (row) => dateTimeTR(row.created_at) },
+  ];
+  return (
+    <section className="panel" aria-labelledby="bread-returns-title">
+      <div className="panel-header">
+        <div>
+          <h2 id="bread-returns-title">Ekmek İade Listesi</h2>
+          <p>Seçilen tarihte fırına iade edilen ekmekler.</p>
+        </div>
+        <button type="button" className="ghost-button" onClick={() => navigate("/ekmek-girisi")}>İadeleri Yönet</button>
+      </div>
+      <div className="filter-row" style={{ display: "flex", flexWrap: "wrap", alignItems: "end", gap: 12, marginBottom: 16 }}>
+        <label>İade Tarihi
+          <input type="date" value={day} onChange={(event) => { if (event.target.value) setDay(event.target.value); }} />
+        </label>
+        <button type="button" className="ghost-button" onClick={() => setRevision((value) => value + 1)} disabled={loading}>Yenile</button>
+      </div>
+      {!loading && !error && (
+        <div className="stat-grid two" style={{ marginBottom: 16 }}>
+          <StatCard title="Toplam İade" value={`${quantity} adet`} />
+          <StatCard title="Toplam İade Tutarı" value={money(amount)} />
+        </div>
+      )}
+      {error ? <div className="state-box" role="alert">İadeler yüklenemedi: {error}</div> :
+        <DataTable columns={columns} rows={rows} loading={loading} emptyText="Seçilen tarihte ekmek iadesi bulunmuyor." />}
+    </section>
   );
 }
 
