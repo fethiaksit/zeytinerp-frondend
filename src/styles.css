@@ -1736,3 +1736,9 @@ label {
   .shortage-actions { min-width: 185px; }
   .shortage-filters button { flex: 1 0 auto; }
 }
+
+.dashboard-detail-modal { width: min(1100px, 100%); }
+.dashboard-detail-modal .table-wrap { overflow-x: auto; }
+.dashboard-detail-modal .expense-detail-total { margin-top: 8px; }
+.dashboard-detail-summary { margin-bottom: 16px; }
+.stat-card-button small { color: var(--muted); font-size: .78rem; }
