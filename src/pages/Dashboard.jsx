@@ -229,7 +229,7 @@ export default function Dashboard({ notify }) {
   };
   const openProfit = (monthly, kind) => {
     const title = monthly ? "Aylık Hesap Özeti" : "Günlük Hesap Özeti";
-    show(kind,title,"",monthly?monthlyProfitRows:dailyProfitRows,"/gunluk-kasa","Yalnızca Günlük Kasa ekranındaki nakit + POS + QR kayıtları esas alınır. Hızlı Satış ve ayrı gelir kayıtları çift sayımı önlemek için eklenmez. Veresiye tahsilatı ve verilen veresiye mevcut kasa ciro tanımının dışındadır.",{expense:monthly?summary.month_expense:summary.today_expense});
+    show(kind,title,"",monthly?monthlyProfitRows:dailyProfitRows,"/gunluk-kasa","Yalnızca Günlük Kasa ekranındaki nakit + POS (QR dahil) kayıtları esas alınır. Kasa nakit çıkışı ciroya eklenmez ve giderlerle mükerrer sayılmaz. Hızlı Satış ve ayrı gelir kayıtları çift sayımı önlemek için eklenmez. Veresiye tahsilatı ve verilen veresiye mevcut kasa ciro tanımının dışındadır.",{expense:monthly?summary.month_expense:summary.today_expense});
   };
   const openMonthExpenses = () => {
     const firms = new Map((records?.supplierRows||[]).map(r=>[String(r.id),r.name]));
