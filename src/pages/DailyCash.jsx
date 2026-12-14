@@ -97,7 +97,7 @@ export default function DailyCash({ notify }) {
     { key: "report_date", header: "Tarih", render: (row) => dateTR(row.report_date) },
     { key: "cash_amount", header: "Nakit", align: "right", render: (row) => money(row.cash_amount) },
     { key: "pos_amount", header: "POS", align: "right", render: (row) => money(row.pos_amount) },
-    { key: "qr_amount", header: "QR", align: "right", render: (row) => money(row.qr_amount) },
+    { key: "qr_amount", header: "Kasa Nakit Çıkışı", align: "right", render: (row) => money(row.qr_amount) },
     { key: "total", header: "Ciro", align: "right", render: (row) => money(cashTotal(row)) },
     { key: "credit_collection", header: "Veresiye Tahsilat", align: "right", render: (row) => money(row.credit_collection) },
     { key: "credit_given", header: "Veresiye Verilen", align: "right", render: (row) => money(row.credit_given) },
@@ -122,7 +122,7 @@ export default function DailyCash({ notify }) {
       <div className="panel-header">
         <div>
           <h2>Günlük Kasa</h2>
-          <p>Nakit, POS, QR ve veresiye hareketlerini gün sonu olarak kaydedin.</p>
+          <p>Nakit satış, POS (QR dahil), kasa nakit çıkışı ve veresiye hareketlerini kaydedin. Nakit çıkışı ciroya dahil edilmez.</p>
         </div>
         <button className="primary-button" type="button" onClick={openCreate}>
           Kasa Kaydı Ekle
@@ -154,11 +154,11 @@ function CashForm({ form, setForm, onSubmit }) {
         <input type="number" step="0.01" {...field("cash_amount")} />
       </label>
       <label>
-        POS
+        POS (QR dahil)
         <input type="number" step="0.01" {...field("pos_amount")} />
       </label>
       <label>
-        QR
+        Kasa Nakit Çıkışı
         <input type="number" step="0.01" {...field("qr_amount")} />
       </label>
       <label>
