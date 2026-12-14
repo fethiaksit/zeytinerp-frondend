@@ -9,16 +9,16 @@ export function profitRows(rows, from, to) {
   for (const row of rows) {
     const day = String(row.report_date || "").slice(0,10);
     if (!day || day < from || day > to) continue;
-    const old = days.get(day) || { id: day, day, cash: 0, pos: 0, qr: 0 };
-    old.cash += cents(row.cash_amount); old.pos += cents(row.pos_amount); old.qr += cents(row.qr_amount);
+    const old = days.get(day) || { id: day, day, cash: 0, pos: 0, outflow: 0 };
+    old.cash += cents(row.cash_amount); old.pos += cents(row.pos_amount); old.outflow += cents(row.qr_amount);
     days.set(day, old);
   }
   return [...days.values()].sort((a,b) => a.day.localeCompare(b.day)).map(row => {
-    const revenue = row.cash + row.pos + row.qr;
-    return { ...row, cash: row.cash/100, pos: row.pos/100, qr: row.qr/100, revenue: revenue/100, gross: Math.round(revenue*0.25)/100, net: Math.round(revenue*0.10)/100 };
+    const revenue = row.cash + row.pos;
+    return { ...row, cash: row.cash/100, pos: row.pos/100, outflow: row.outflow/100, revenue: revenue/100, gross: Math.round(revenue*0.25)/100, net: Math.round(revenue*0.10)/100 };
   });
 }
-export const profitTotals = rows => Object.fromEntries(["revenue","gross","net"].map(key => [key, sum(rows,r=>cents(r[key]))/100]));
+export const profitTotals = rows => Object.fromEntries(["revenue","gross","net","outflow"].map(key => [key, sum(rows,r=>cents(r[key]))/100]));
 const currency = (key,header,read = r=>r[key]) => ({ key,header,align:"right",render:r=>money(read(r)) });
 const date = (key,header="Tarih") => ({key,header,render:r=>dateTR(r[key])});
 const col = (key,header,render) => ({key,header,...(render?{render}:{})});
@@ -43,13 +43,14 @@ export default function DashboardDetailModal({ detail, onClose }) {
       {profit ? <>
         <div className="dashboard-detail-summary">
           <Total label="Kayıtlı günlük kasa cirosu" value={totals.revenue}/>
+          <Total label="Kasa nakit çıkışı (ayrı bilgi)" value={totals.outflow}/>
           <Total label="Tahmini brüt kâr (%25)" value={totals.gross}/>
           <Total label="Tahmini mal maliyeti (%75)" value={totals.revenue-totals.gross}/>
           <Total label="Brütten nete varsayılan fark (%15)" value={totals.gross-totals.net}/>
           <Total label="Tahmini net kâr (%10)" value={totals.net}/>
         </div>
         <p>Net kâr = günlük ciro × %10; brüt kâr = günlük ciro × %25. Günlük tutarlar kuruşa yuvarlanıp toplanır. Gerçek giderler tekrar düşülmez. Bu bir tahmindir, muhasebe net kârı değildir.</p>
-        <Table rows={rows} columns={[date("day"),currency("cash","Nakit"),currency("pos","POS"),currency("qr","QR"),currency("revenue","Ciro"),currency("gross","Brüt %25"),currency("net","Net %10")]}/>
+        <Table rows={rows} columns={[date("day"),currency("cash","Nakit"),currency("pos","POS"),currency("outflow","Nakit çıkışı"),currency("revenue","Ciro"),currency("gross","Brüt %25"),currency("net","Net %10")]}/>
         {detail.expense !== undefined && <Total label="Kayıtlı gider / nakit çıkışı (ayrı bilgi)" value={detail.expense}/>}
       </> : <>
         <div className="expense-detail-total"><span>Kart değeri</span><strong>{value}</strong></div>
