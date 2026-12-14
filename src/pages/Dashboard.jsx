@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import DataTable from "../components/DataTable.jsx";
 import ExpenseDetailModal from "../components/ExpenseDetailModal.jsx";
+import DashboardDetailModal, { profitRows, profitTotals } from "../components/DashboardDetailModal.jsx";
 import StatCard from "../components/StatCard.jsx";
 import {
   breadDeliveriesApi,
@@ -16,6 +17,8 @@ import {
   supplierTransactionsApi,
   suppliersApi,
   bankWallet,
+  bankAccounts,
+  bankTransactions,
   wallet,
 } from "../services/api.js";
 import {
@@ -49,6 +52,10 @@ const emptySummary = {
 const emptyExpenseDetail = { date: "", rows: [], loading: false, error: "" };
 
 export default function Dashboard({ notify }) {
+  const [detail, setDetail] = useState(null);
+  const detailRequest = useRef(0);
+  const [records, setRecords] = useState(null);
+  const [loadError, setLoadError] = useState("");
   const [summary, setSummary] = useState(emptySummary);
   const [suppliers, setSuppliers] = useState([]);
   const [activities, setActivities] = useState([]);
@@ -96,6 +103,7 @@ export default function Dashboard({ notify }) {
         const bankSummaryData = await bankWallet.summary().catch(() => ({}));
         const walletSummaryData = await wallet.summary().catch(() => ({}));
 
+        setRecords({ cashRows, expenseRows, incomeRows, supplierRows, employeeRows, supplierTransactions, employeeTransactions });
         setSummary(normalizeSummary(dashboard, cashRows, expenseRows, incomeRows, supplierRows, employeeRows));
         setActivities(buildActivities(cashRows, expenseRows, incomeRows, supplierTransactions, employeeTransactions));
         setSuppliers(supplierRows);
@@ -105,6 +113,7 @@ export default function Dashboard({ notify }) {
         setBankSummary(bankSummaryData || {});
         setWalletSummary(walletSummaryData || {});
       } catch (error) {
+        setLoadError(getErrorMessage(error));
         notify(getErrorMessage(error));
       } finally {
         setLoading(false);
@@ -203,32 +212,65 @@ export default function Dashboard({ notify }) {
     [financialInstallments],
   );
 
+  const today = todayISO();
+  const monthStart = monthStartISO();
+  const monthlyProfitRows = profitRows(records?.cashRows || [], monthStart, today);
+  const dailyProfitRows = monthlyProfitRows.filter(row => row.day === today);
+  const monthlyProfit = profitTotals(monthlyProfitRows);
+  const dailyProfit = profitTotals(dailyProfitRows);
+  const buckets = buildUpcomingBuckets(financialInstallments);
+  const dueThisMonth = financialInstallments.filter(row => row.status !== "paid" && String(row.due_date || "").slice(0,7) === today.slice(0,7));
+  const activeDebts = financialDebts.filter(row => row.status !== "closed");
+  const sumRemaining = rows => rows.reduce((total,row) => total + readInstallmentRemaining(row),0);
+  const dateIn = (value, from) => { const day = String(value || "").slice(0,10); return day >= from && day <= today; };
+  const show = (kind,title,value,rows,link,note,extraFields={}) => {
+    detailRequest.current += 1;
+    setDetail({kind,title,value,rows,link,note,...extraFields,error:loadError || undefined});
+  };
+  const openProfit = (monthly, kind) => {
+    const title = monthly ? "Aylık Hesap Özeti" : "Günlük Hesap Özeti";
+    show(kind,title,"",monthly?monthlyProfitRows:dailyProfitRows,"/gunluk-kasa","Yalnızca Günlük Kasa ekranındaki nakit + POS + QR kayıtları esas alınır. Hızlı Satış ve ayrı gelir kayıtları çift sayımı önlemek için eklenmez. Veresiye tahsilatı ve verilen veresiye mevcut kasa ciro tanımının dışındadır.",{expense:monthly?summary.month_expense:summary.today_expense});
+  };
+  const openMonthExpenses = () => {
+    const firms = new Map((records?.supplierRows||[]).map(r=>[String(r.id),r.name]));
+    const payments = (records?.supplierTransactions||[]).filter(r=>r.type==="payment" && dateIn(r.transaction_date,monthStart)).map(r=>({...r,id:"supplier-"+r.id,expense_date:r.transaction_date,amount:r.amount_try,supplier_name:firms.get(String(r.supplier_id))||"Firma #"+r.supplier_id}));
+    const cash = payments.filter(r=>["cash","nakit"].includes(String(r.payment_method||"").trim().toLowerCase()));
+    show("expenses","Bu Ay Gider",money(summary.month_expense),[...(records?.expenseRows||[]).filter(r=>dateIn(r.expense_date,monthStart)),...cash],"/giderler","Normal giderler ve nakit firma ödemeleri dahil; diğer firma ödemeleri ayrı gösterilir.",{extra:payments.filter(r=>!cash.includes(r))});
+  };
+  const openAccounts = async (kind,title,value,link) => {
+    const request = ++detailRequest.current;
+    setDetail({kind,title,value,link,loading:true});
+    try {
+      const rows = kind === "bank" ? await bankAccounts.list() : await wallet.transactions();
+      if(!Array.isArray(rows)) throw new Error("Hesap kayıtları alınamadı.");
+      const extra = kind === "bank" ? (await Promise.all(rows.map(async account => {
+        const moves = await bankTransactions.list(account.id ?? account.account_id);
+        if(!Array.isArray(moves)) throw new Error("Banka hareketleri alınamadı.");
+        return moves.map(move=>({...move,id:(account.id??account.account_id)+"-"+move.id,account:account.name||account.account_name||account.bank_name}));
+      }))).flat() : [];
+      if(request===detailRequest.current) setDetail({kind,title,value,link,rows,extra});
+    } catch(error) {
+      if(request===detailRequest.current) setDetail({kind,title,value,link,error:getErrorMessage(error)});
+    }
+  };
+  const closeDetail = () => { detailRequest.current += 1; setDetail(null); };
+  const card = (title,value,tone,onClick,sub) => ({title,value,tone,onClick,sub});
   const statCards = [
-    ["Bugünkü Ciro", summary.today_revenue],
-    {
-      title: "Bugünkü Gider",
-      value: money(summary.today_expense),
-      tone: "danger",
-      onClick: openTodayExpenses,
-      ariaLabel: `Bugünkü gider detaylarını aç, ${money(summary.today_expense)}`,
-    },
-    ["Bugünkü Net", summary.today_net, Number(summary.today_net) >= 0 ? "success" : "danger"],
-    ["Bu Ay Ciro", summary.month_revenue],
-    ["Bu Ay Gider", summary.month_expense, "danger"],
-    ["Bu Ay Net", summary.month_net, Number(summary.month_net) >= 0 ? "success" : "danger"],
-    ["Toplam Firma Borcu", summary.supplier_debt_total, "warning"],
-    ["Toplam Personel Borcu", summary.employee_debt_total, "warning"],
-    { title: "💵 Cüzdan", value: money(readWalletBalance(walletSummary)), tone: "success", to: "/cuzdan" },
-    ["Toplam Banka Bakiyesi", readBankTotalBalance(bankSummary), "success"],
-    { title: "Toplam Finans Borcu", value: money(financialSummary.totalDebt), tone: "warning" },
-    { title: "Bu Ay Ödenecek Finans Borcu", value: money(financialSummary.thisMonthDue), tone: "warning" },
-    {
-      title: "Geciken Finans Borcu Sayısı",
-      value: financialSummary.overdueCount,
-      tone: financialSummary.overdueCount > 0 ? "danger" : "success",
-    },
-    { title: "7 Gün İçinde Ödenecek", value: money(financialSummary.sevenDayDue), tone: "warning" },
-    { title: "30 Gün İçinde Ödenecek", value: money(financialSummary.thirtyDayDue), tone: "default" },
+    card("Bugünkü Ciro",money(dailyProfit.revenue),"default",()=>openProfit(false,"revenue")),
+    card("Bugünkü Gider",money(summary.today_expense),"danger",openTodayExpenses),
+    card("Bugünkü Net",money(dailyProfit.net),"success",()=>openProfit(false,"profit"),"Tahmini %10"),
+    card("Bu Ay Ciro",money(monthlyProfit.revenue),"default",()=>openProfit(true,"revenue")),
+    card("Bu Ay Gider",money(summary.month_expense),"danger",openMonthExpenses),
+    card("Bu Ay Net",money(monthlyProfit.net),"success",()=>openProfit(true,"profit"),"Tahmini %10"),
+    card("Toplam Firma Borcu",money(summary.supplier_debt_total),"warning",()=>show("suppliers","Firma Borçları",money(summary.supplier_debt_total),records?.supplierRows||[],"/firmalar")),
+    card("Toplam Personel Borcu",money(summary.employee_debt_total),"warning",()=>show("employees","Personel Borçları",money(summary.employee_debt_total),records?.employeeRows||[],"/personel")),
+    card("💵 Cüzdan",money(readWalletBalance(walletSummary)),"success",()=>openAccounts("wallet","Cüzdan",money(readWalletBalance(walletSummary)),"/cuzdan")),
+    card("Toplam Banka Bakiyesi",money(readBankTotalBalance(bankSummary)),"success",()=>openAccounts("bank","Banka Hesapları",money(readBankTotalBalance(bankSummary)),"/banka-cuzdani")),
+    card("Toplam Finans Borcu",money(financialSummary.totalDebt),"warning",()=>show("debts","Finans Borçları",money(financialSummary.totalDebt),activeDebts,"/finans-borclari")),
+    card("Bu Ay Ödenecek Finans Borcu",money(sumRemaining(dueThisMonth)),"warning",()=>show("installments","Bu Ay Ödenecek Finans Borçları",money(sumRemaining(dueThisMonth)),dueThisMonth,"/finans-borclari","Bu takvim ayında vadesi olan ödenmemiş taksitler.")),
+    card("Geciken Finans Borcu Sayısı",buckets.overdue.length,buckets.overdue.length?"danger":"success",()=>show("installments","Geciken Finans Borçları",buckets.overdue.length,buckets.overdue,"/finans-uyarilari")),
+    card("7 Gün İçinde Ödenecek",money(sumRemaining(buckets.sevenDays)),"warning",()=>show("installments","7 Gün İçinde Ödenecek",money(sumRemaining(buckets.sevenDays)),buckets.sevenDays,"/finans-uyarilari")),
+    card("30 Gün İçinde Ödenecek",money(sumRemaining(buckets.thirtyDays)),"default",()=>show("installments","30 Gün İçinde Ödenecek",money(sumRemaining(buckets.thirtyDays)),buckets.thirtyDays,"/finans-uyarilari")),
   ];
 
   const supplierColumns = [
@@ -278,23 +320,12 @@ export default function Dashboard({ notify }) {
   return (
     <div className="page-stack">
       <div className="stat-grid">
-        {statCards.map((card) => (
-          Array.isArray(card) ? (
-            <StatCard key={card[0]} title={card[0]} value={money(card[1])} tone={card[2] || "default"} />
-          ) : card.to || card.onClick ? (
-            <button
-              key={card.title}
-              className={`stat-card stat-card-button ${card.tone || "default"}`}
-              type="button"
-              onClick={card.onClick || (() => navigate(card.to))}
-              aria-label={card.ariaLabel}
-            >
-              <span>{card.title}</span>
-              <strong>{card.value}</strong>
-            </button>
-          ) : (
-            <StatCard key={card.title} title={card.title} value={card.value} tone={card.tone || "default"} />
-          )
+        {statCards.map(card => (
+          <button key={card.title} className={`stat-card stat-card-button ${card.tone}`} type="button" onClick={card.onClick} disabled={loading} aria-label={card.title+" detaylarını aç"}>
+            <span>{card.title}</span>
+            <strong>{loading ? "Yükleniyor..." : loadError ? "—" : card.value}</strong>
+            {card.sub && <small>{card.sub}</small>}
+          </button>
         ))}
       </div>
       <section className="panel today-visits-panel" aria-labelledby="today-visits-title">
@@ -339,6 +370,7 @@ export default function Dashboard({ notify }) {
         </div>
         <DataTable columns={upcomingColumns} rows={upcomingFinancialInstallments} loading={loading} emptyText="Yaklaşan finans taksiti bulunmuyor." />
       </section>
+      <DashboardDetailModal detail={detail} onClose={closeDetail} />
       <ExpenseDetailModal
         detail={expenseDetail}
         onClose={closeExpenseDetail}
