@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import MonthlyDebtChart from "../components/MonthlyDebtChart.jsx";
 import DataTable from "../components/DataTable.jsx";
 import StatCard from "../components/StatCard.jsx";
 import { debtSnapshot, getErrorMessage } from "../services/api.js";
@@ -22,11 +23,11 @@ export default function DebtReport({ notify }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const load = async () => {
+  const load = async (selectedDate = date) => {
     setLoading(true);
     setError("");
     try {
-      const data = await debtSnapshot.get(date);
+      const data = await debtSnapshot.get(selectedDate);
       setReport({ ...emptyReport, ...(data || {}) });
     } catch (requestError) {
       const message = getErrorMessage(requestError);
@@ -64,6 +65,7 @@ export default function DebtReport({ notify }) {
 
   return (
     <div className="page-stack">
+      <MonthlyDebtChart onSelect={selectedDate => { setDate(selectedDate); load(selectedDate); }} />
       <section className="panel">
         <div className="panel-header">
           <div>
