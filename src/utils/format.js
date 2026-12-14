@@ -138,7 +138,7 @@ export const walletTransactionTypeLabel = (value) =>
   })[value] || value || "-";
 
 export const cashTotal = (row) =>
-  Number(row?.cash_amount || 0) + Number(row?.pos_amount || 0) + Number(row?.qr_amount || 0);
+  Number(row?.cash_amount || 0) + Number(row?.pos_amount || 0);
 
 export const asNumber = (value) => Number(value || 0);
 
