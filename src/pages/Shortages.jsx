@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import Modal from "../components/Modal.jsx";
 import DataTable from "../components/DataTable.jsx";
 import StatCard from "../components/StatCard.jsx";
 import { getErrorMessage, shortagesApi } from "../services/api.js";
@@ -24,6 +25,9 @@ export default function Shortages({ notify }) {
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState(null);
+  const [receipt, setReceipt] = useState(null);
+  const [receiptQuantity, setReceiptQuantity] = useState("");
+  const [receiptError, setReceiptError] = useState("");
   const [suggestions, setSuggestions] = useState([]);
   const [searchingProducts, setSearchingProducts] = useState(false);
   const canDelete = getUser()?.role === "admin";
@@ -145,6 +149,34 @@ export default function Shortages({ notify }) {
     }
   };
 
+  const remaining = (row) => Math.max(0, Number(row.quantity) - Number(row.received_quantity ?? 0));
+  const openReceipt = (row) => {
+    setReceipt(row);
+    setReceiptQuantity("");
+    setReceiptError("");
+  };
+  const saveReceipt = async (event) => {
+    event.preventDefault();
+    if (!receipt || busyId !== null) return;
+    const quantity = Number(receiptQuantity);
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > remaining(receipt)) {
+      setReceiptError("Gelen adet 1 ile kalan adet arasında olmalıdır.");
+      return;
+    }
+    setBusyId(receipt.id);
+    setReceiptError("");
+    try {
+      const updated = await shortagesApi.setStatus(receipt.id, "received", quantity);
+      setReceipt(null);
+      notify?.(updated.status === "received" ? "Tüm ürünler geldi. Kayıt kapatıldı." : "Gelen adet kaydedildi. Kalan adet listede duruyor.", "success");
+      await reload();
+    } catch (error) {
+      setReceiptError(getErrorMessage(error));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const remove = async (row) => {
     if (!window.confirm(`${row.product_name} eksik listesinden kalıcı olarak silinsin mi?`)) return;
     setBusyId(row.id);
@@ -162,9 +194,11 @@ export default function Shortages({ notify }) {
 
   const columns = [
     { key: "product_name", header: "Eksik Ürün", render: (row) => <strong>{row.product_name}</strong> },
-    { key: "quantity", header: "Adet", align: "right", render: (row) => <strong>{row.quantity}</strong> },
+    { key: "quantity", header: "İstenen Adet", align: "right", render: (row) => <strong>{row.quantity}</strong> },
+    { key: "received_quantity", header: "Gelen Adet", align: "right", render: (row) => Number(row.received_quantity ?? 0) },
+    { key: "remaining", header: "Kalan Adet", align: "right", render: (row) => <strong>{remaining(row)}</strong> },
     { key: "note", header: "Not", render: (row) => row.note || "—" },
-    { key: "status", header: "Durum", render: (row) => <span className={`shortage-status shortage-status-${row.status}`}>{statusNames[row.status] || row.status}</span> },
+    { key: "status", header: "Durum", render: (row) => <span className={`shortage-status shortage-status-${row.status}`}>{row.status !== "received" && Number(row.received_quantity) > 0 ? "Kısmen Geldi" : statusNames[row.status] || row.status}</span> },
     { key: "reported_by", header: "Ekleyen", render: (row) => row.reported_by || "—" },
     { key: "created_at", header: "Eklenme", render: (row) => dateTimeTR(row.created_at) },
     {
@@ -177,11 +211,11 @@ export default function Shortages({ notify }) {
           {row.status === "pending" && (
             <button type="button" className="ghost-button" onClick={() => changeStatus(row, "ordered")} disabled={busyId !== null || saving}>Sipariş Verildi</button>
           )}
-          {row.status === "ordered" && (
-            <button type="button" className="primary-button" onClick={() => changeStatus(row, "received")} disabled={busyId !== null || saving}>Geldi</button>
+          {row.status !== "received" && (
+            <button type="button" className="primary-button" onClick={() => openReceipt(row)} disabled={busyId !== null || saving}>Gelen Adet Gir</button>
           )}
           {row.status === "received" && (
-            <button type="button" className="ghost-button" onClick={() => changeStatus(row, "pending")} disabled={busyId !== null || saving}>Tekrar Aç</button>
+            <button type="button" className="ghost-button" onClick={() => { if (window.confirm("Bu kaydı yeniden açmak gelen adet sayısını sıfırlayacak. Devam edilsin mi?")) changeStatus(row, "pending"); }} disabled={busyId !== null || saving}>Tekrar Aç</button>
           )}
           {row.status === "ordered" && (
             <button type="button" className="ghost-button" onClick={() => changeStatus(row, "pending")} disabled={busyId !== null || saving}>Bekliyor</button>
@@ -282,8 +316,16 @@ export default function Shortages({ notify }) {
             value={search} onChange={(event) => setSearch(event.target.value)} />
         </div>
         <DataTable rows={visible} columns={columns} loading={loading} emptyText="Bu filtrede eksik ürün bulunmuyor." />
-        <p className="shortage-hint">Önemli: “Geldi” olarak işaretlemek stok artırmaz. Gelen ürünün stok girişi veya faturası ayrıca kaydedilmelidir. Listede en son 500 kayıt gösterilir.</p>
+        <p className="shortage-hint">Önemli: Gelen adet kaydı stok artırmaz. Gelen ürünün stok girişi veya faturası ayrıca kaydedilmelidir. Listede en son 500 kayıt gösterilir.</p>
       </section>
+      <Modal title="Gelen Ürün Adedi" open={Boolean(receipt)} onClose={() => { if (busyId === null) setReceipt(null); }}>
+        {receipt && <form className="form-grid" onSubmit={saveReceipt}>
+          <div className="span-2"><strong>{receipt.product_name}</strong><p>İstenen: {receipt.quantity} · Gelen: {receipt.received_quantity ?? 0} · Kalan: {remaining(receipt)}</p></div>
+          <label className="span-2">Bu teslimatta gelen adet<input type="number" min="1" max={remaining(receipt)} step="1" required autoFocus inputMode="numeric" value={receiptQuantity} onChange={(event) => setReceiptQuantity(event.target.value)} disabled={busyId !== null} /></label>
+          {receiptError && <p className="span-2" role="alert">{receiptError}</p>}
+          <div className="form-actions span-2"><button type="button" className="ghost-button" disabled={busyId !== null} onClick={() => setReceiptQuantity(String(remaining(receipt)))}>Tamamı Geldi</button><button type="submit" className="primary-button" disabled={busyId !== null}>Kaydet</button></div>
+        </form>}
+      </Modal>
     </div>
   );
 }

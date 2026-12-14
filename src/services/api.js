@@ -388,6 +388,6 @@ export const shortagesApi = {
   searchProducts: (q) => api.get("/shortages/products", { params: { q } }).then(dataOf),
   create: (payload) => api.post("/shortages", payload).then(dataOf),
   update: (id, payload) => api.put(`/shortages/${id}`, payload).then(dataOf),
-  setStatus: (id, status) => api.patch(`/shortages/${id}/status`, { status }).then(dataOf),
+  setStatus: (id, status, receivedQuantity) => api.patch(`/shortages/${id}/status`, { status, ...(receivedQuantity === undefined ? {} : { received_quantity: receivedQuantity }) }).then(dataOf),
   remove: (id) => api.delete(`/shortages/${id}`).then(dataOf),
 };
