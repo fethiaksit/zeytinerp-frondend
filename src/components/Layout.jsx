@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Sidebar from "./Sidebar.jsx";
+import OrderReminders from "./OrderReminders.jsx";
 
 export default function Layout({ activePath, title, children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -16,6 +17,7 @@ export default function Layout({ activePath, title, children }) {
             <p className="eyebrow">Market ERP Admin</p>
             <h1>{title}</h1>
           </div>
+          <OrderReminders />
         </header>
         <main className="page-content">{children}</main>
       </div>
