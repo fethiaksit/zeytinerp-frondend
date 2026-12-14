@@ -11,6 +11,7 @@ const links = [
   { path: "/cuzdan", label: "Cüzdan", icon: "💵" },
   { path: "/banka-cuzdani", label: "Banka Cüzdanı", icon: "▰" },
   { path: "/finans-borclari", label: "Finans Borçları", icon: "◈" },
+  { path: "/borc-raporu", label: "Borç Raporu", icon: "▥" },
   { path: "/finans-uyarilari", label: "Finans Uyarıları", icon: "!" },
   { path: "/finans-merkezi", label: "FINANS MERKEZİ", icon: "▤" },
   { path: "/giderler", label: "Giderler", icon: "↓" },
